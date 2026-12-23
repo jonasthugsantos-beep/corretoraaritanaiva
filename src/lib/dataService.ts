@@ -49,7 +49,7 @@ export interface AppDataState {
   settings: SiteSettings;
 }
 
-const ADMIN_TOKEN_KEY = 'ld_admin_token';
+const ADMIN_TOKEN_KEY = 'aritana_admin_token';
 
 export function getSavedAdminToken(): string | null {
   return sessionStorage.getItem(ADMIN_TOKEN_KEY);
@@ -335,9 +335,74 @@ function cleanForFirestore<T>(value: T): T {
   return value;
 }
 
+const LEGACY_DATA_REGEX =
+  /(luciana|domingos|73892|est[aâ]ncia\s+velha|vale\s+dos\s+sinos|novo\s+hamburgo|campo\s+bom|sapiranga|dois\s+irm[aã]os|\bivoti\b|feevale|unisinos|558788252933|aritana_escritorio_digital|postimg\.cc|\.blob\.vercel-storage\.com\/site-assets\/|55519?\d{8}|\(51\)\s*9?\d{4}[-.\s]?\d{4})/i;
+
+const LEGACY_TEXT_REGEX =
+  /(luciana|domingos|73892|est[aâ]ncia\s+velha|vale\s+dos\s+sinos|novo\s+hamburgo|campo\s+bom|sapiranga|dois\s+irm[aã]os|\bivoti\b|feevale|unisinos|55519?\d{8}|\(51\)\s*9?\d{4}[-.\s]?\d{4})/i;
+
+function sanitizeLegacyText(value?: string): string {
+  if (!value) return '';
+  let out = value;
+  if (!LEGACY_TEXT_REGEX.test(out) && !/\bRS\b/.test(out)) return out;
+  out = out
+    .replace(/luciana\s+domingos\s+(corretora\s+de\s+)?im[oó]veis/gi, 'Aritana Iva Corretora de Imóveis')
+    .replace(/luciana\s+domingos/gi, 'Aritana Iva')
+    .replace(/\bluciana\b/gi, 'Aritana')
+    .replace(/\bdomingos\b/gi, 'Iva')
+    .replace(/creci\s*[-:/]?\s*73892\s*f?/gi, 'CRECI 10.330')
+    .replace(/\b73892f?\b/gi, '10.330')
+    .replace(/vale\s+dos\s+sinos/gi, 'Vale do São Francisco')
+    .replace(/est[aâ]ncia\s+velha/gi, 'Petrolina')
+    .replace(/novo\s+hamburgo/gi, 'Juazeiro')
+    .replace(/campo\s+bom/gi, 'Petrolina')
+    .replace(/sapiranga/gi, 'Lagoa Grande')
+    .replace(/dois\s+irm[aã]os/gi, 'Petrolina')
+    .replace(/\bivoti\b/gi, 'Juazeiro')
+    .replace(/\bfeevale\b/gi, 'UNIVASF')
+    .replace(/\bunisinos\b/gi, 'FACAPE')
+    .replace(/contato@luciana[^\s]*/gi, 'contato@aritanaiva.com.br')
+    .replace(/@luciana[^\s]*/gi, '')
+    .replace(/\(51\)\s*9?\d{4}[-.\s]?\d{4}/g, '(87) 98825-2933')
+    .replace(/55519?\d{8}/g, '5587988252933')
+    .replace(/\s*\(RS\)/g, ' - PE')
+    .replace(/\s*[-–/]\s*RS\b/g, ' - PE')
+    .replace(/,\s*RS\b/g, ', PE');
+  return out;
+}
+
+function sanitizeLegacyList(items?: string[]): string[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => sanitizeLegacyText(item));
+}
+
+function hasLegacyData(obj: unknown): boolean {
+  try {
+    return LEGACY_DATA_REGEX.test(JSON.stringify(obj));
+  } catch {
+    return false;
+  }
+}
+
+function pickSettingsText(raw: string | undefined, fallback: string, maxLen: number): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed || LEGACY_TEXT_REGEX.test(trimmed)) return fallback.slice(0, maxLen);
+  return trimmed.slice(0, maxLen);
+}
+
 function normalizePropertyEntity(p: Property): Property {
   return {
     ...p,
+    title: sanitizeLegacyText(p.title),
+    description: sanitizeLegacyText(p.description),
+    city: sanitizeLegacyText(p.city),
+    neighborhood: sanitizeLegacyText(p.neighborhood),
+    address: p.address ? sanitizeLegacyText(p.address) : p.address,
+    universityDistance: p.universityDistance
+      ? sanitizeLegacyText(p.universityDistance)
+      : p.universityDistance,
+    lifestyleTags: sanitizeLegacyList(p.lifestyleTags),
+    features: sanitizeLegacyList(p.features),
     images: Array.isArray(p.images) ? p.images.map((img) => normalizeAssetImageUrl(img)) : [],
     videoUrls: Array.isArray(p.videoUrls) ? p.videoUrls.filter(Boolean) : [],
     attachments: Array.isArray(p.attachments) ? p.attachments : [],
@@ -347,6 +412,15 @@ function normalizePropertyEntity(p: Property): Property {
 function normalizeDevelopmentEntity(d: Development): Development {
   return {
     ...d,
+    name: sanitizeLegacyText(d.name),
+    developer: sanitizeLegacyText(d.developer),
+    tagline: sanitizeLegacyText(d.tagline),
+    description: sanitizeLegacyText(d.description),
+    city: sanitizeLegacyText(d.city),
+    neighborhood: sanitizeLegacyText(d.neighborhood),
+    address: d.address ? sanitizeLegacyText(d.address) : d.address,
+    amenities: sanitizeLegacyList(d.amenities),
+    differentials: sanitizeLegacyList(d.differentials),
     heroImage: normalizeAssetImageUrl(d.heroImage),
     galleryImages: Array.isArray(d.galleryImages)
       ? d.galleryImages.map((img) => normalizeAssetImageUrl(img))
@@ -362,6 +436,32 @@ function normalizeDevelopmentEntity(d: Development): Development {
 function normalizeLandingPageEntity(lp: LandingPage): LandingPage {
   return {
     ...lp,
+    heroTitle: sanitizeLegacyText(lp.heroTitle),
+    heroSlogan: sanitizeLegacyText(lp.heroSlogan),
+    heroSubtitle: sanitizeLegacyText(lp.heroSubtitle),
+    differentials: Array.isArray(lp.differentials)
+      ? lp.differentials.map((item) => ({
+          ...item,
+          title: sanitizeLegacyText(item.title),
+          description: sanitizeLegacyText(item.description),
+        }))
+      : [],
+    locationSummary: sanitizeLegacyText(lp.locationSummary),
+    nearbyHighlights: sanitizeLegacyList(lp.nearbyHighlights),
+    mapQuery: sanitizeLegacyText(lp.mapQuery),
+    leisureHighlights: sanitizeLegacyList(lp.leisureHighlights),
+    whyInvestTitle: sanitizeLegacyText(lp.whyInvestTitle),
+    whyInvestReasons: Array.isArray(lp.whyInvestReasons)
+      ? lp.whyInvestReasons.map((item) => ({
+          ...item,
+          title: sanitizeLegacyText(item.title),
+          description: sanitizeLegacyText(item.description),
+        }))
+      : [],
+    trustQuote: sanitizeLegacyText(lp.trustQuote),
+    trustAuthor: sanitizeLegacyText(lp.trustAuthor),
+    seoTitle: sanitizeLegacyText(lp.seoTitle),
+    seoDescription: sanitizeLegacyText(lp.seoDescription),
     heroImage: normalizeAssetImageUrl(lp.heroImage),
     galleryImages: Array.isArray(lp.galleryImages)
       ? lp.galleryImages.map((img) => normalizeAssetImageUrl(img))
@@ -371,6 +471,16 @@ function normalizeLandingPageEntity(lp: LandingPage): LandingPage {
       : [],
     videoUrls: Array.isArray(lp.videoUrls) ? lp.videoUrls.filter(Boolean) : [],
     attachments: Array.isArray(lp.attachments) ? lp.attachments : [],
+  };
+}
+
+function normalizeTestimonialEntity(t: Testimonial): Testimonial {
+  return {
+    ...t,
+    clientName: sanitizeLegacyText(t.clientName),
+    clientRole: t.clientRole ? sanitizeLegacyText(t.clientRole) : t.clientRole,
+    city: t.city ? sanitizeLegacyText(t.city) : t.city,
+    quote: sanitizeLegacyText(t.quote),
   };
 }
 
@@ -385,10 +495,10 @@ function normalizeCategoryItem(cat: SiteCategory): SiteCategory {
     showOnHome: Boolean(cat.showOnHome),
   };
   if (cat.kicker !== undefined && cat.kicker.trim()) {
-    item.kicker = cat.kicker.trim().slice(0, 100);
+    item.kicker = sanitizeLegacyText(cat.kicker.trim()).slice(0, 100);
   }
   if (cat.description !== undefined && cat.description.trim()) {
-    item.description = cat.description.trim().slice(0, 320);
+    item.description = sanitizeLegacyText(cat.description.trim()).slice(0, 320);
   }
   if (cat.image !== undefined && cat.image.trim()) {
     item.image = normalizeAssetImageUrl(cat.image.trim()).slice(0, 1200);
@@ -400,9 +510,43 @@ export function normalizeSettingsEntity(s: SiteSettings): SiteSettings {
   const categories = Array.isArray(s.categories)
     ? s.categories.map(normalizeCategoryItem)
     : DEFAULT_CATEGORIES.map(normalizeCategoryItem);
+
+  const rawPhone = (s.whatsappNumber || '').trim();
+  const digits = rawPhone.replace(/\D/g, '');
+  const isLegacyPhone =
+    !digits || digits === '558788252933' || digits.startsWith('5551') || digits.length < 10;
+
+  const rawInsta = (s.instagramHandle || '').trim();
+  const cleanInsta = LEGACY_TEXT_REGEX.test(rawInsta) ? '' : rawInsta;
+
   return {
-    ...s,
+    id: 'main',
+    brokerName: pickSettingsText(s.brokerName, SEED_SETTINGS.brokerName, 100),
+    creci: pickSettingsText(s.creci, SEED_SETTINGS.creci, 40),
+    slogan: pickSettingsText(s.slogan, SEED_SETTINGS.slogan, 240),
+    heroHeadline: pickSettingsText(s.heroHeadline, SEED_SETTINGS.heroHeadline, 200),
+    heroSubheadline: pickSettingsText(s.heroSubheadline, SEED_SETTINGS.heroSubheadline, 400),
+    whatsappNumber: isLegacyPhone ? SEED_SETTINGS.whatsappNumber : rawPhone.slice(0, 30),
+    instagramHandle: cleanInsta.slice(0, 80),
+    facebookUrl: (s.facebookUrl || SEED_SETTINGS.facebookUrl || '').trim().slice(0, 240),
+    attendanceHours: (s.attendanceHours || SEED_SETTINGS.attendanceHours || '')
+      .trim()
+      .slice(0, 160),
+    contactEmail: pickSettingsText(s.contactEmail, SEED_SETTINGS.contactEmail, 160),
+    officeAddress: pickSettingsText(s.officeAddress, SEED_SETTINGS.officeAddress, 240),
+    aboutTitle: pickSettingsText(s.aboutTitle, SEED_SETTINGS.aboutTitle || 'Aritana Iva', 120),
+    aboutSubtitle: pickSettingsText(
+      s.aboutSubtitle,
+      SEED_SETTINGS.aboutSubtitle || 'Administração de Imóveis e Locações · CRECI 10.330',
+      160
+    ),
+    aboutBio1: pickSettingsText(s.aboutBio1, SEED_SETTINGS.aboutBio1 || '', 2000),
+    aboutBio2: pickSettingsText(s.aboutBio2, SEED_SETTINGS.aboutBio2 || '', 2000),
+    aboutPhoto: s.aboutPhoto
+      ? normalizeAssetImageUrl(s.aboutPhoto).slice(0, 1200)
+      : SEED_SETTINGS.aboutPhoto,
     categories,
+    updatedAt: s.updatedAt || SEED_SETTINGS.updatedAt,
   };
 }
 
@@ -412,6 +556,7 @@ function normalizeCatalogEntities<T extends Omit<AppDataState, 'leads'>>(data: T
     properties: data.properties.map(normalizePropertyEntity),
     developments: data.developments.map(normalizeDevelopmentEntity),
     landingPages: data.landingPages.map(normalizeLandingPageEntity),
+    testimonials: data.testimonials.map(normalizeTestimonialEntity),
     settings: normalizeSettingsEntity(data.settings),
   };
 }
@@ -468,7 +613,7 @@ export function subscribePublicCatalog(
     query(collection(db, 'testimonials'), where('approved', '==', true)),
     (snap) => {
       const items = snap.docs
-        .map((d) => normalizeTimestamps(d.data() as Testimonial))
+        .map((d) => normalizeTestimonialEntity(normalizeTimestamps(d.data() as Testimonial)))
         .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
       onPatch({ testimonials: items });
     },
@@ -561,7 +706,7 @@ export function subscribeAdminStore(
     collection(db, 'testimonials'),
     (snap) => {
       const items = snap.docs
-        .map((d) => normalizeTimestamps(d.data() as Testimonial))
+        .map((d) => normalizeTestimonialEntity(normalizeTimestamps(d.data() as Testimonial)))
         .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
       onPatch({ testimonials: items });
     },
@@ -705,6 +850,105 @@ export async function loadAdminStore(): Promise<AppDataState> {
             ? normalizeTimestamps(settingsSnap.data() as SiteSettings)
             : state.settings,
         };
+
+        // Permanently upgrade any legacy broker documents inside Firestore once admin signs in
+        const normalizedState = normalizeCatalogEntities(state);
+        const migrationWrites: Array<Promise<void>> = [];
+
+        if (settingsSnap.exists() && hasLegacyData(settingsSnap.data())) {
+          migrationWrites.push(
+            setDoc(
+              doc(db, 'settings', 'main'),
+              cleanForFirestore({
+                ...normalizedState.settings,
+                id: 'main',
+                updatedAt: serverTimestamp(),
+              })
+            ).catch((err) => console.warn('Legacy settings migration skipped:', err))
+          );
+        }
+
+        propsSnap.docs.forEach((snapDoc) => {
+          const raw = snapDoc.data();
+          if (hasLegacyData(raw)) {
+            const fixed = normalizedState.properties.find((p) => p.id === snapDoc.id);
+            if (fixed) {
+              migrationWrites.push(
+                setDoc(
+                  doc(db, 'properties', snapDoc.id),
+                  cleanForFirestore({
+                    ...fixed,
+                    createdAt: raw.createdAt || serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  })
+                ).catch((err) => console.warn('Legacy property migration skipped:', err))
+              );
+            }
+          }
+        });
+
+        devsSnap.docs.forEach((snapDoc) => {
+          const raw = snapDoc.data();
+          if (hasLegacyData(raw)) {
+            const fixed = normalizedState.developments.find((d) => d.id === snapDoc.id);
+            if (fixed) {
+              migrationWrites.push(
+                setDoc(
+                  doc(db, 'developments', snapDoc.id),
+                  cleanForFirestore({
+                    ...fixed,
+                    createdAt: raw.createdAt || serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  })
+                ).catch((err) => console.warn('Legacy dev migration skipped:', err))
+              );
+            }
+          }
+        });
+
+        lpsSnap.docs.forEach((snapDoc) => {
+          const raw = snapDoc.data();
+          if (hasLegacyData(raw)) {
+            const fixed = normalizedState.landingPages.find((lp) => lp.id === snapDoc.id);
+            if (fixed) {
+              migrationWrites.push(
+                setDoc(
+                  doc(db, 'landing_pages', snapDoc.id),
+                  cleanForFirestore({
+                    ...fixed,
+                    createdAt: raw.createdAt || serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  })
+                ).catch((err) => console.warn('Legacy LP migration skipped:', err))
+              );
+            }
+          }
+        });
+
+        testsSnap.docs.forEach((snapDoc) => {
+          const raw = snapDoc.data();
+          if (hasLegacyData(raw)) {
+            const fixed = normalizedState.testimonials.find((t) => t.id === snapDoc.id);
+            if (fixed) {
+              migrationWrites.push(
+                setDoc(
+                  doc(db, 'testimonials', snapDoc.id),
+                  cleanForFirestore({
+                    ...fixed,
+                    createdAt: raw.createdAt || serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  })
+                ).catch((err) => console.warn('Legacy testimonial migration skipped:', err))
+              );
+            }
+          }
+        });
+
+        if (migrationWrites.length > 0) {
+          await Promise.all(migrationWrites);
+          await persistFullAdminStore(normalizedState);
+        }
+        return normalizedState;
       }
     } catch (err) {
       if (err instanceof Error && err.message.includes('permission')) {

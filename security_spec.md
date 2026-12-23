@@ -1,4 +1,4 @@
-# Security Specification — Luciana Domingos Imóveis
+# Security Specification — Aritana Iva Corretora de Imóveis
 
 ## 1. Data Invariants
 1. **Default-Deny Catch-All**: Every path not explicitly matched is denied (`allow read, write: if false;`).

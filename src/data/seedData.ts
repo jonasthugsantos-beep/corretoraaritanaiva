@@ -58,8 +58,7 @@ export function normalizeAssetImageUrl(url?: string): string {
   if (
     trimmed === 'https://i.postimg.cc/J7Nj4FY9/Retrato-corporativo-de-mulher-sorridente.png' ||
     trimmed === 'https://i.postimg.cc/kX3LpCsv/3524.jpg' ||
-    trimmed.includes('luciana_domingos_broker') ||
-    trimmed.includes('luciana_domingos_retrato')
+    /luciana|domingos/i.test(trimmed)
   ) {
     return LOCAL_BROKER_EDITORIAL_IMAGE;
   }
