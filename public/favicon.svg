@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <circle cx="32" cy="32" r="32" fill="#BE1E22"/>
+  <rect x="13" y="13" width="38" height="38" rx="7" fill="#FFFFFF"/>
+  <!-- Stylized dark charcoal geometric "A" -->
+  <path d="M29.2 19.5H34.8L45 45H38.5L32 27.6L25.5 45H19L29.2 19.5Z" fill="#3B4249"/>
+  <!-- City building silhouettes inside the A opening -->
+  <rect x="27.2" y="37" width="3" height="8" fill="#3B4249"/>
+  <rect x="30.8" y="32.5" width="3.4" height="12.5" fill="#3B4249"/>
+  <rect x="34.8" y="36" width="2.8" height="9" fill="#3B4249"/>
+  <!-- Building window slits -->
+  <rect x="31.7" y="34" width="1.6" height="1.2" fill="#FFFFFF"/>
+  <rect x="31.7" y="36.2" width="1.6" height="1.2" fill="#FFFFFF"/>
+  <rect x="31.7" y="38.4" width="1.6" height="1.2" fill="#FFFFFF"/>
+  <rect x="28" y="38.5" width="1.3" height="1.1" fill="#FFFFFF"/>
+  <rect x="28" y="40.5" width="1.3" height="1.1" fill="#FFFFFF"/>
+  <!-- Curved red upward swoosh arrow -->
+  <path d="M16.8 44.8C26.5 43.2 35.8 36.2 40.4 25.4L44.2 26.6C38.6 38.6 28.4 45.2 16.8 44.8Z" fill="#BE1E22"/>
+  <path d="M40.8 20.4L46.4 26.8L42.8 27.2L39.6 25.2L40.8 20.4Z" fill="#9E171B"/>
+  <circle cx="42.1" cy="23.4" r="1.4" fill="#E6E9ED"/>
+</svg>
